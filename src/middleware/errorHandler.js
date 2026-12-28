@@ -1,3 +1,4 @@
+
 import { AppError } from "../utils/AppError.js";
 
 export function notFound(_req, _res, next) {
@@ -13,6 +14,9 @@ export function errorHandler(err, _req, res, next) {
 
   if (err instanceof AppError) {
     ({ status, message, errors } = err);
+  } else if (err.code === 11000) {
+    status = 409;
+    message = "That value already exists";
   } else if (err.type === "entity.parse.failed") {
     status = 400;
     message = "Invalid JSON body";
@@ -23,5 +27,9 @@ export function errorHandler(err, _req, res, next) {
 
   if (status >= 500) console.error(err);
 
-  res.status(status).json({ success: false, message, ...(errors && { errors }) });
+  res.status(status).json({
+    success: false,
+    message,
+    ...(errors && { errors }),
+  });
 }

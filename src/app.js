@@ -3,7 +3,9 @@ import express from "express";
 import { connectDB } from "./config/db.js";
 import healthRoute from "./module/health/route.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
-
+import usersRoute from "./module/users/route.js";
+import categoriesRoute from "./module/categories/route.js";
+import managersRoute from "./module/managers/route.js";
 const app = express();
 
 app.disable("x-powered-by");
@@ -16,6 +18,9 @@ app.use("/api", async (_req, _res, next) => {
 });
 
 app.use("/api/health", healthRoute);
+app.use("/api/users", usersRoute);
+app.use("/api/categories", categoriesRoute);
+app.use("/api/managers", managersRoute);
 
 app.use(notFound);
 app.use(errorHandler);
