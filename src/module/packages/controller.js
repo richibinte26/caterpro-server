@@ -5,6 +5,7 @@ import { sendSuccess } from "../../utils/sendSuccess.js";
 import { validate } from "../../utils/validate.js";
 import { Category } from "../categories/model.js";
 import { FOOD_CATEGORIES, Package } from "./model.js";
+import { User } from "../users/model.js";
 
 const LIMIT = 9;
 const text = (label, min, max) =>
@@ -98,4 +99,67 @@ export async function remove(req, res) {
     await pkg.deleteOne();
   }
   sendSuccess(res);
+}
+const optionalPrice = z.coerce.number().min(0, "Price can’t be negative").optional();
+
+const querySchema = z.object({
+  q: z.string().trim().max(60).optional(),
+  category: z.string().regex(/^[a-f\d]{24}$/i, "Invalid category").optional(),
+  minPrice: optionalPrice,
+  maxPrice: optionalPrice,
+  sort: z.enum(["newest", "price_asc", "price_desc"]).default("newest"),
+  page: z.coerce.number().int().min(1).default(1),
+});
+
+const SORTS = {
+  newest: { createdAt: -1, _id: 1 },
+  price_asc: { pricePerPerson: 1, _id: 1 },
+  price_desc: { pricePerPerson: -1, _id: 1 },
+};
+
+async function publicFilter() {
+  const managerIds = await User.find({ role: "MANAGER", isActive: true }).distinct("_id");
+  return { managerId: { $in: managerIds }, isDeleted: false, isVisible: true, isAvailable: true };
+}
+
+export async function listPublic(req, res) {
+  const { q, category, minPrice, maxPrice, sort, page } = validate(querySchema, req.query);
+  if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) {
+    throw new AppError(400, "Minimum price is higher than maximum price");
+  }
+
+  const filter = await publicFilter();
+  if (q) filter.name = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+  if (category) filter.categoryId = category;
+  if (minPrice !== undefined || maxPrice !== undefined) {
+    filter.pricePerPerson = {
+      ...(minPrice !== undefined && { $gte: minPrice }),
+      ...(maxPrice !== undefined && { $lte: maxPrice }),
+    };
+  }
+
+  const [data, total] = await Promise.all([
+    Package.find(filter)
+      .select("name description images pricePerPerson minGuests categoryId")
+      .populate("categoryId", "name")
+      .sort(SORTS[sort])
+      .skip((page - 1) * LIMIT)
+      .limit(LIMIT)
+      .lean(),
+    Package.countDocuments(filter),
+  ]);
+
+  sendSuccess(res, { data, meta: { page, total, totalPages: Math.ceil(total / LIMIT) || 1 } });
+}
+
+export async function getPublic(req, res) {
+  const { id } = req.params;
+  const pkg = mongoose.isValidObjectId(id)
+    ? await Package.findOne({ ...(await publicFilter()), _id: id })
+        .populate("categoryId", "name")
+        .populate("managerId", "name business")
+        .lean()
+    : null;
+  if (!pkg) throw new AppError(404, "Package not found");
+  sendSuccess(res, { data: pkg });
 }
