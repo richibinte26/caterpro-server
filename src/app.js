@@ -7,6 +7,7 @@ import usersRoute from "./module/users/route.js";
 import categoriesRoute from "./module/categories/route.js";
 import managersRoute from "./module/managers/route.js";
 import packagesRoute from "./module/packages/route.js";
+import bookingsRoute from "./module/bookings/route.js";
 const app = express();
 
 app.disable("x-powered-by");
@@ -23,6 +24,7 @@ app.use("/api/users", usersRoute);
 app.use("/api/categories", categoriesRoute);
 app.use("/api/managers", managersRoute);
 app.use("/api/packages", packagesRoute);
+app.use("/api/bookings", bookingsRoute);
 
 app.use(notFound);
 app.use(errorHandler);

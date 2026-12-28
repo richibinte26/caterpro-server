@@ -117,8 +117,8 @@ const SORTS = {
   price_desc: { pricePerPerson: -1, _id: 1 },
 };
 
-async function publicFilter() {
-  const managerIds = await User.find({ role: "MANAGER", isActive: true }).distinct("_id");
+export async function publicFilter(){
+      const managerIds = await User.find({ role: "MANAGER", isActive: true }).distinct("_id");
   return { managerId: { $in: managerIds }, isDeleted: false, isVisible: true, isAvailable: true };
 }
 
