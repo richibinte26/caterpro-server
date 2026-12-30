@@ -118,3 +118,92 @@ export async function verify(req, res) {
     data: { status, bookingId: payment.bookingId, amount: payment.amount, transactionId: payment.transactionId },
   });
 }
+const scope = (user) => {
+  if (user.role === "ADMIN") return {};
+  return user.role === "MANAGER" ? { managerId: user._id } : { customerId: user._id };
+};
+const LIMIT = 10;
+const page = z.coerce.number().int().min(1).default(1);
+const pages = (total) => Math.ceil(total / LIMIT) || 1;
+
+// A temporary Stripe error leaves the payment pending.
+async function reconcile(payment) {
+  if (!payment.stripeSessionId) return;
+  try {
+    const session = await stripe().checkout.sessions.retrieve(payment.stripeSessionId);
+    if (!(await settle(payment, session)) && session.status === "expired") await markFailed(payment);
+  } catch (error) {
+    console.error("Payment re-check failed:", error.message);
+  }
+}
+
+export async function list(req, res) {
+  const query = validate(
+    z.object({
+      status: z.enum(["PENDING", "PAID", "FAILED", "REFUNDED"]).optional(),
+      bookingId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid booking").optional(),
+      page,
+    }),
+    req.query,
+  );
+  const base = scope(req.user);
+
+  const pending = await Payment.find({ ...base, status: "PENDING" }).sort({ updatedAt: 1 }).limit(10).lean();
+  await Promise.all(pending.map(reconcile));
+
+  const filter = {
+    ...base,
+    ...(query.status && { status: query.status }),
+    ...(query.bookingId && { bookingId: query.bookingId }),
+  };
+
+  const [data, total, [paid], [awaiting]] = await Promise.all([
+    Payment.find(filter)
+      .populate("bookingId", "bookingNumber")
+      .populate("customerId", "name email")
+      .populate("managerId", "name business.name")
+      .sort({ createdAt: -1, _id: 1 })
+      .skip((query.page - 1) * LIMIT)
+      .limit(LIMIT)
+      .lean(),
+    Payment.countDocuments(filter),
+    Payment.aggregate([
+      { $match: { ...base, status: "PAID" } },
+      { $group: { _id: null, amount: { $sum: "$amount" }, count: { $sum: 1 } } },
+    ]),
+    Booking.aggregate([
+      { $match: { ...base, status: "COMPLETED", paymentStatus: { $ne: "PAID" } } },
+      { $group: { _id: null, amount: { $sum: "$totalAmount" }, count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  sendSuccess(res, {
+    data,
+    meta: {
+      page: query.page,
+      total,
+      totalPages: pages(total),
+      paid: { amount: paid?.amount ?? 0, count: paid?.count ?? 0 },
+      awaiting: { amount: awaiting?.amount ?? 0, count: awaiting?.count ?? 0 },
+    },
+  });
+}
+
+export async function listAwaiting(req, res) {
+  const query = validate(z.object({ page }), req.query);
+  const filter = { ...scope(req.user), status: "COMPLETED", paymentStatus: { $ne: "PAID" } };
+
+  const [data, total] = await Promise.all([
+    Booking.find(filter)
+      .select("bookingNumber totalAmount completedAt customerId managerId")
+      .populate("customerId", "name email")
+      .populate("managerId", "name business.name")
+      .sort({ completedAt: 1, _id: 1 })
+      .skip((query.page - 1) * LIMIT)
+      .limit(LIMIT)
+      .lean(),
+    Booking.countDocuments(filter),
+  ]);
+
+  sendSuccess(res, { data, meta: { page: query.page, total, totalPages: pages(total) } });
+}
