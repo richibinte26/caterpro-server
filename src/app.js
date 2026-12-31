@@ -9,6 +9,7 @@ import managersRoute from "./module/managers/route.js";
 import packagesRoute from "./module/packages/route.js";
 import bookingsRoute from "./module/bookings/route.js";
 import paymentsRoute from "./module/payments/route.js";
+import aiRoute from "./module/ai/route.js";
 const app = express();
 
 app.disable("x-powered-by");
@@ -27,6 +28,7 @@ app.use("/api/managers", managersRoute);
 app.use("/api/packages", packagesRoute);
 app.use("/api/bookings", bookingsRoute);
 app.use("/api/payments", paymentsRoute);
+app.use("/api/ai", aiRoute);
 
 app.use(notFound);
 app.use(errorHandler);
