@@ -7,6 +7,7 @@ import { sendSuccess } from "../../utils/sendSuccess.js";
 import { validate } from "../../utils/validate.js";
 import { Booking } from "../bookings/model.js";
 import { Payment } from "./model.js";
+import { notify } from "../notifications/model.js";
 
 let stripeClient;
 function stripe() {
@@ -27,10 +28,14 @@ async function settle(payment, session) {
     { _id: payment._id, status: { $ne: "PAID" } },
     { status: "PAID", paidAt: new Date() },
   );
-  await Booking.updateOne(
+   const updated = await Booking.updateOne(
     { _id: payment.bookingId, status: "COMPLETED", paymentStatus: { $ne: "PAID" } },
     { paymentStatus: "PAID" },
   );
+  if (updated.modifiedCount) {
+    await notify(payment.customerId, `Payment of ৳${payment.amount} was successful.`, `/dashboard/customer/bookings/${payment.bookingId}`);
+    await notify(payment.managerId, `Payment of ৳${payment.amount} received.`, `/dashboard/manager/bookings/${payment.bookingId}`);
+  }
   return true;
 }
 
