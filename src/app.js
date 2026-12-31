@@ -14,6 +14,7 @@ import contactRoute from "./module/contact/route.js";
 import notificationsRoute from "./module/notifications/route.js";
 import dashboardRoute from "./module/dashboard/route.js";
 import reviewsRoute from "./module/reviews/route.js";
+import uploadsRoute from "./module/uploads/route.js";
 const app = express();
 
 app.disable("x-powered-by");
@@ -37,7 +38,7 @@ app.use("/api/contact", contactRoute);
 app.use("/api/notifications", notificationsRoute);
 app.use("/api/dashboard", dashboardRoute);
 app.use("/api/reviews", reviewsRoute);
-
+app.use("/api/uploads", uploadsRoute);
 app.use(notFound);
 app.use(errorHandler);
 
