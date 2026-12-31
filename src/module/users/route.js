@@ -1,12 +1,14 @@
 import { Router } from "express";
 import { requireAuth, requireRole } from "../../middleware/auth.js";
-import { sendSuccess } from "../../utils/sendSuccess.js";
+import { changeRole, listCustomers, me, updateMe } from "./controller.js";
 
 const router = Router();
+const admin = requireRole("ADMIN");
 
-router.get("/me", requireAuth, (req, res) => {
-  const { _id, name, email, phone, image, role } = req.user;
-  sendSuccess(res, { data: { id: _id, name, email, phone, image, role } });
-});
+router.use(requireAuth);
+router.get("/me", me);
+router.patch("/me", updateMe);
+router.get("/customers", admin, listCustomers);
+router.patch("/:id/role", admin, changeRole);
 
 export default router;
