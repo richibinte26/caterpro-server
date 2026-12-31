@@ -12,6 +12,8 @@ import paymentsRoute from "./module/payments/route.js";
 import aiRoute from "./module/ai/route.js";
 import contactRoute from "./module/contact/route.js";
 import notificationsRoute from "./module/notifications/route.js";
+import dashboardRoute from "./module/dashboard/route.js";
+import reviewsRoute from "./module/reviews/route.js";
 const app = express();
 
 app.disable("x-powered-by");
@@ -33,6 +35,8 @@ app.use("/api/payments", paymentsRoute);
 app.use("/api/ai", aiRoute);
 app.use("/api/contact", contactRoute);
 app.use("/api/notifications", notificationsRoute);
+app.use("/api/dashboard", dashboardRoute);
+app.use("/api/reviews", reviewsRoute);
 
 app.use(notFound);
 app.use(errorHandler);
